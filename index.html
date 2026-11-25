@@ -42,6 +42,36 @@ table th{font-size:11px;text-transform:none;letter-spacing:.01em;color:#64748b;b
 .kakao-filters{display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:end;gap:9px;background:#f8fafc;padding:12px;border:1px solid #e5e9ef;border-radius:12px}@media(max-width:1000px){.kakao-filters{grid-template-columns:1fr 1fr}}@media(max-width:600px){.kakao-filters{grid-template-columns:1fr}}
 
 .cp-meta{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}.cp-meta .tag{margin:0}.cp-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.cp-actions .btn{flex:1 1 105px}.cp-details{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}.cp-details textarea{grid-column:1/-1}.cp-small{font-size:12px;color:var(--muted);margin-top:7px}.lead-score{font-weight:800;font-size:15px}@media(max-width:700px){.cp-details{grid-template-columns:1fr}}
+
+/* v7.2 LEFT SIDEBAR UI · 기존 데이터/API 로직 변경 없음 */
+.app{max-width:1760px}
+.sales-workspace{display:grid;grid-template-columns:230px minmax(0,1fr);align-items:start;gap:16px}
+.sales-main{min-width:0}
+.sales-sidebar.tabs{position:sticky;top:12px;z-index:6;display:flex;flex-direction:column;gap:0;overflow-y:auto;overflow-x:hidden;max-height:calc(100vh - 24px);margin:0;padding:14px 11px;background:#fff;border:1px solid #e5eaf0;border-radius:16px;box-shadow:0 2px 10px rgba(15,23,42,.045);backdrop-filter:none}
+.sidebar-top{display:flex;align-items:center;justify-content:space-between;padding:5px 8px 15px;border-bottom:1px solid #edf1f6;margin-bottom:10px}
+.sidebar-brand{color:#111827;font-size:13px;font-weight:850;letter-spacing:.03em;white-space:nowrap}
+.sidebar-brand span{color:#64748b;font-size:10px;font-weight:700;margin-left:3px}
+.sidebar-group{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}
+.sidebar-group-title{padding:8px 10px 5px;color:#7a8697;font-size:10px;font-weight:800;letter-spacing:.05em}
+.sales-sidebar .tab{display:block;width:100%;min-height:39px;padding:10px 12px;border:1px solid transparent;border-radius:9px;background:transparent;text-align:left;text-overflow:ellipsis;white-space:nowrap;line-height:1.35;color:#354154;font-size:12.5px;font-weight:650;transition:background .15s ease,color .15s ease}
+.sales-sidebar .tab:hover{background:#f1f5f9;color:#111827}
+.sales-sidebar .tab.active{background:#eaf1ff;color:#174bb1;border-color:#dbe7ff;box-shadow:inset 3px 0 0 #2563eb}
+.sales-sidebar .tab:focus-visible,.sidebar-close:focus-visible,.mobile-menu-btn:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.mobile-menu-btn,.sidebar-close{display:none}
+.sidebar-backdrop{display:none}
+@media(max-width:1160px) and (min-width:801px){.sales-workspace{grid-template-columns:202px minmax(0,1fr);gap:11px}.sales-sidebar.tabs{padding:11px 8px}.sales-sidebar .tab{font-size:12px;padding:9px 10px}}
+@media(max-width:800px){
+ .sales-workspace{display:block}
+ .sales-sidebar.tabs{display:flex;position:fixed;top:0;bottom:0;left:0;z-index:42;width:min(285px,84vw);max-height:none;margin:0;padding:15px 11px 22px;border-radius:0 16px 16px 0;box-shadow:0 16px 60px rgba(0,0,0,.18);transform:translateX(-110%);transition:transform .2s ease;overscroll-behavior:contain}
+ .sales-sidebar.tabs.sidebar-open{transform:translateX(0)}
+ .sales-sidebar .tab{min-height:42px}
+ .mobile-menu-btn,.sidebar-close{display:inline-flex;align-items:center;justify-content:center}
+ .sidebar-close{border:0;background:#f1f5f9;border-radius:8px;width:28px;height:28px;color:#334155;font-size:22px;line-height:1}
+ .sidebar-backdrop{display:none;position:fixed;inset:0;z-index:40;background:rgba(16,24,40,.42)}
+ .sidebar-backdrop.open{display:block}
+ .top .actions{align-items:center}
+}
+@media(prefers-reduced-motion:reduce){.sales-sidebar.tabs{transition:none}.sales-sidebar .tab{transition:none}}
 </style>
 </head>
 <body>
@@ -56,9 +86,34 @@ table th{font-size:11px;text-transform:none;letter-spacing:.01em;color:#64748b;b
 </div>
 
 <div id="app" class="app hidden">
- <div class="top"><div class="brand"><h1>PARK SANGBEOM · SALES DESK</h1><p>Customer &amp; Sales Management</p><div class="sync"><span id="dot" class="dot"></span><span id="syncText">연결 확인</span></div></div><div class="actions"><button class="btn" onclick="openNewCustomer()">+ 신규업체</button><button class="btn" onclick="goTab('update')">데이터 업데이트</button><button class="btn" onclick="signOut()">로그아웃</button></div></div>
+ <div class="top"><div class="brand"><h1>PARK SANGBEOM · SALES DESK</h1><p>Customer &amp; Sales Management</p><div class="sync"><span id="dot" class="dot"></span><span id="syncText">연결 확인</span></div></div><div class="actions"><button class="btn mobile-menu-btn" id="mobileNavBtn" type="button" aria-label="왼쪽 메뉴 열기" aria-expanded="false" aria-controls="salesSidebar" onclick="toggleSidebar()">☰ 메뉴</button><button class="btn" onclick="openNewCustomer()">+ 신규업체</button><button class="btn" onclick="goTab('update')">데이터 업데이트</button><button class="btn" onclick="signOut()">로그아웃</button></div></div>
  <div class="stats"><div class="stat"><b id="sDormant">0</b><span>신규영업 대상(8개월+)</span></div><div class="stat"><b id="sNewDormant">0</b><span>최근 신규휴면</span></div><div class="stat"><b id="sRecall">0</b><span>재연락 예정</span></div><div class="stat"><b id="sMeeting">0</b><span>미팅 예정</span></div><div class="stat"><b id="sMine">0</b><span>내 고객</span></div><div class="stat"><b id="sCardMonth">0원</b><span>이번달 법인카드 · 출장제외</span></div></div>
- <div class="tabs"><button class="tab" data-tab="daily25">DAILY 25</button><button class="tab active" data-tab="discover">발굴</button><button class="tab" data-tab="newprospects">신규업체 발굴</button><button class="tab" data-tab="kakao">카카오 지역발굴</button><button class="tab" data-tab="call">전화모드</button><button class="tab" data-tab="mine">내 고객DB</button><button class="tab" data-tab="card">법인카드</button><button class="tab" data-tab="contacts">연락처 대조</button><button class="tab" data-tab="contactflow">숨은 연락처 영업</button><button class="tab" data-tab="leads">자동 발굴 25</button><button class="tab" data-tab="groups">그룹관리</button><button class="tab" data-tab="update">데이터 업데이트</button></div>
+ <div class="sales-workspace" id="salesWorkspace">
+  <nav class="tabs sales-sidebar" id="salesSidebar" aria-label="SALES DESK 메뉴">
+   <div class="sidebar-top"><div class="sidebar-brand">SALES DESK <span>MENU</span></div><button class="sidebar-close" type="button" aria-label="메뉴 닫기" onclick="closeSidebar()">×</button></div>
+   <div class="sidebar-group">
+    <div class="sidebar-group-title">영업 실행</div>
+    <button class="tab" type="button" data-tab="daily25">DAILY 25</button>
+    <button class="tab" type="button" data-tab="call">전화모드</button>
+    <button class="tab" type="button" data-tab="contactflow">숨은 연락처 영업</button>
+   </div>
+   <div class="sidebar-group">
+    <div class="sidebar-group-title">거래처 발굴</div>
+    <button class="tab active" type="button" data-tab="discover" aria-current="page">휴면거래처 발굴</button>
+    <button class="tab" type="button" data-tab="newprospects">신규업체 발굴</button>
+    <button class="tab" type="button" data-tab="kakao">카카오 지역발굴</button>
+    <button class="tab" type="button" data-tab="leads">자동 발굴 25</button>
+   </div>
+   <div class="sidebar-group">
+    <div class="sidebar-group-title">고객 · 운영</div>
+    <button class="tab" type="button" data-tab="mine">내 고객DB</button>
+    <button class="tab" type="button" data-tab="contacts">연락처 대조</button>
+    <button class="tab" type="button" data-tab="groups">그룹관리</button>
+    <button class="tab" type="button" data-tab="card">법인카드</button>
+    <button class="tab" type="button" data-tab="update">데이터 업데이트</button>
+   </div>
+  </nav>
+  <main class="sales-main" id="salesMain">
 
  <section id="tab-daily25" class="panel tabpage hidden">
   <div class="section-title"><div><h2>DAILY 25</h2><div class="hint">8개월 이상 미거래 · 내 고객/영업제외 제외 · 아직 접촉하지 않은 업체 중 오늘 날짜 기준 25곳을 자동 선정합니다.</div></div><button class="btn" onclick="renderDaily25()">오늘 후보 새로 보기</button></div>
@@ -198,6 +253,9 @@ table th{font-size:11px;text-transform:none;letter-spacing:.01em;color:#64748b;b
    <div class="update-card"><h3>② 매입자료 업데이트</h3><div class="date">시세/매입처 검색 프로그램용</div><div class="drop"><b>매입자료 Excel</b><div class="hint" style="margin-top:5px">현재 MVP에서는 매출 영업DB를 먼저 완성. 매입자료 연결은 다음 단계에서 동일 방식으로 붙일 수 있게 자리만 확보.</div><input type="file" disabled></div><div class="notice" style="margin-top:10px">매입자료는 기존 시세검색/매입처 DB와 연결 예정.</div></div>
   </div><div class="update-card" style="margin-top:12px"><h3>업데이트 원칙</h3><div class="mini-list"><div class="mini-row"><span>회사 매출 데이터</span><b>최신값으로 갱신</b></div><div class="mini-row"><span>전화/미팅/메모/다음연락</span><b>절대 덮어쓰지 않음</b></div><div class="mini-row"><span>같은 월 재업로드</span><b>그 월 데이터 교체</b></div><div class="mini-row"><span>8개월 휴면 판정</span><b>오늘 날짜 기준 자동계산</b></div></div></div>
  </section>
+  </main>
+ </div>
+ <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()" aria-hidden="true"></div>
 </div>
 
 <div id="detailBack" class="modal-back"><div class="modal"><div class="section-title"><h2 id="detailTitle">거래처 상세</h2><button type="button" class="btn" onclick="closeDetail()">닫기</button></div><div id="detailContent"></div></div></div>
@@ -672,7 +730,23 @@ function copyKakaoName(i){const p=kakaoRows[i];if(p)copyText(p.name)}
 async function searchKakao(append=false){if(kakaoSearching)return;const {region,keyword,query}=kakaoSearchTerm();if(!keyword){alert('업종 또는 검색어를 입력하세요.');return}if(query.length>100){alert('검색어가 너무 깁니다.');return}const key=JSON.stringify({region,keyword});if(append&&key!==kakaoQueryKey){alert('검색 조건이 바뀌었습니다. 새 검색을 실행하세요.');return}const page=append?kakaoPage+1:1;kakaoSearching=true;$('kSearchBtn').disabled=true;$('kMoreBtn').disabled=true;$('kStatus').textContent='카카오에서 장소를 조회하고 있습니다...';try{const u=new URL('/api/kakao-discover',location.origin);u.searchParams.set('query',query);u.searchParams.set('page',String(page));const r=await fetchWithTimeout(u,{cache:'no-store'},12000);const j=await r.json();if(!r.ok)throw new Error(j.error||`HTTP ${r.status}`);if(!Array.isArray(j.rows))throw new Error('검색 응답이 올바르지 않습니다.');const all=append?[...kakaoRows,...j.rows]:j.rows;const found=new Map();for(const x of all)found.set(String(x.id||x.name+'|'+x.address),x);kakaoRows=[...found.values()];kakaoPage=page;kakaoQueryKey=key;kakaoHasMore=Boolean(j.hasMore);renderKakaoProspects();$('kStatus').textContent=`${esc(query)} · ${page}페이지 조회 · 누적 ${kakaoRows.length}곳 · 저장하지 않은 임시 검색결과`; }catch(e){kakaoHasMore=append?kakaoHasMore:false;$('kStatus').textContent='조회 오류: '+e.message;renderKakaoProspects()}finally{kakaoSearching=false;$('kSearchBtn').disabled=false;$('kMoreBtn').disabled=false}}
 $('kKeyword')?.addEventListener('change',()=>{$('kCustomWrap').classList.toggle('hidden',$('kKeyword').value!=='custom')});
 
-function goTab(tab){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));document.querySelectorAll('.tabpage').forEach(x=>x.classList.add('hidden'));$('tab-'+tab).classList.remove('hidden');if(tab==='call')renderCall();if(tab==='daily25')renderDaily25();if(tab==='groups')renderGroups();if(tab==='card')renderCardExpenses();if(tab==='newprospects'){setNewProspectDefaultDates();renderNewProspects();checkApiHealth(false)}if(tab==='kakao')renderKakaoProspects();if(tab==='contactflow')renderContactFlow();if(tab==='leads')renderDailyLeads()}
+
+// Navigation drawer; no changes to CRM/API behaviors.
+function toggleSidebar(){
+ const nav=$('salesSidebar');if(!nav)return;
+ const open=!nav.classList.contains('sidebar-open');
+ nav.classList.toggle('sidebar-open',open);
+ $('sidebarBackdrop')?.classList.toggle('open',open);
+ const b=$('mobileNavBtn');if(b)b.setAttribute('aria-expanded',String(open));
+}
+function closeSidebar(){
+ $('salesSidebar')?.classList.remove('sidebar-open');
+ $('sidebarBackdrop')?.classList.remove('open');
+ const b=$('mobileNavBtn');if(b)b.setAttribute('aria-expanded','false');
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSidebar()});
+
+function goTab(tab){closeSidebar();document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));document.querySelectorAll('.tab').forEach(x=>{if(x.dataset.tab===tab)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});document.querySelectorAll('.tabpage').forEach(x=>x.classList.add('hidden'));$('tab-'+tab).classList.remove('hidden');if(tab==='call')renderCall();if(tab==='daily25')renderDaily25();if(tab==='groups')renderGroups();if(tab==='card')renderCardExpenses();if(tab==='newprospects'){setNewProspectDefaultDates();renderNewProspects();checkApiHealth(false)}if(tab==='kakao')renderKakaoProspects();if(tab==='contactflow')renderContactFlow();if(tab==='leads')renderDailyLeads()}
 document.querySelectorAll('.tab').forEach(x=>x.onclick=()=>goTab(x.dataset.tab));$('q').addEventListener('input',renderDiscover);$('fProduct').addEventListener('input',()=>{callIndex=0;renderQuickFilters();renderDiscover();renderCall()});['fDormant','fSalesperson','fStatus','fPhone','fSort'].forEach(id=>$(id).addEventListener('change',()=>{callIndex=0;renderDiscover();renderCall()}));['mq'].forEach(id=>$(id).addEventListener('input',renderMine));['mStatus','mGroup','mSource'].forEach(id=>$(id).addEventListener('change',renderMine));['cardQ'].forEach(id=>$(id)?.addEventListener('input',renderCardExpenses));['cardFrom','cardTo','cardKind'].forEach(id=>$(id)?.addEventListener('change',renderCardExpenses));if($('cardDate'))$('cardDate').value=today();$('callGoalInput')?.addEventListener('keydown',e=>{if(e.key==='Enter')setCallGoal(e.target.value)});$('npFoodMode')?.addEventListener('change',()=>{const m=$('npFoodMode').value;if(m==='material'){$('npKeyword').placeholder='예: 새우 / 주꾸미 / 낙지';$('npStatus').textContent='원재료·품목명으로 제조업체를 찾습니다.'}else if(m==='company'){$('npKeyword').placeholder='업체명을 입력';$('npStatus').textContent='업체명으로 인허가·접객업 정보를 찾습니다.'}else{$('npKeyword').placeholder='예: 새우 / 주꾸미 / 낙지 / 업체명';$('npStatus').textContent='최근 신규·변경 업체를 조회합니다.'}});['npRegion','npIndustry','npKeyword','npFrom','npTo'].forEach(id=>{const el=$(id);if(el)el.addEventListener(id==='npKeyword'||id==='npRegion'||id==='npIndustry'?'input':'change',()=>renderNewProspects())});
 // ===== v7.2 LEGACY CONTACT FLOW / DAILY LEADS =====
 // Supabase tables are opt-in migrations. A missing migration must never block legacy CRM login.
