@@ -1,0 +1,15 @@
+SALES DESK v6.9 ACCUMULATIVE
+
+핵심 변경
+- 식품안전나라: 200건씩 누적조회
+- 다음 200건 추가 버튼으로 기존 결과 유지하며 누적
+- 검색조건 변경 후에는 새 API 조회로 초기화
+- 영업제외 처리한 업체는 CRM의 excluded/sales_status=영업제외 기준으로 이후 신규발굴 목록에서 자동 숨김
+- HACCP 20건, 프랜차이즈 30건 누적조회 유지
+
+적용
+1) ZIP 압축 해제
+2) GitHub salesdesk 저장소에 내용물 전체 업로드/덮어쓰기
+3) Commit changes
+4) Vercel 자동 배포 Ready 확인
+5) Ctrl+Shift+R
