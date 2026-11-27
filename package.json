@@ -1,11 +1,11 @@
 {
   "name": "sales-desk",
-  "version": "7.3.0",
+  "version": "7.5.0",
   "private": true,
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "check": "node scripts/check-build.js"
+    "check": "node scripts/check-build.js && node scripts/check-v74-leads.js && node scripts/check-v75-ux.js"
   }
 }
