@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>PARK SANGBEOM · SALES DESK v7.5.2 FRANCHISE REPAIR</title>
+<title>PARK SANGBEOM · SALES DESK v7.5.3 FRANCHISE REPAIR</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
@@ -108,7 +108,7 @@ table th{font-size:11px;text-transform:none;letter-spacing:.01em;color:#64748b;b
 </div>
 
 <div id="app" class="app hidden">
- <div class="top"><div class="brand"><h1>PARK SANGBEOM · SALES DESK</h1><p>Customer &amp; Sales Management · v7.5.2 FRANCHISE REPAIR</p><div class="sync"><span id="dot" class="dot"></span><span id="syncText">연결 확인</span></div></div><div class="actions"><button class="btn mobile-menu-btn" id="mobileNavBtn" type="button" aria-label="왼쪽 메뉴 열기" aria-expanded="false" aria-controls="salesSidebar" onclick="toggleSidebar()">☰ 메뉴</button><button class="btn" onclick="openNewCustomer()">+ 신규업체</button><button class="btn" onclick="goTab('update')">데이터 업데이트</button><button class="btn" onclick="signOut()">로그아웃</button></div></div>
+ <div class="top"><div class="brand"><h1>PARK SANGBEOM · SALES DESK</h1><p>Customer &amp; Sales Management · v7.5.3 FRANCHISE REPAIR</p><div class="sync"><span id="dot" class="dot"></span><span id="syncText">연결 확인</span></div></div><div class="actions"><button class="btn mobile-menu-btn" id="mobileNavBtn" type="button" aria-label="왼쪽 메뉴 열기" aria-expanded="false" aria-controls="salesSidebar" onclick="toggleSidebar()">☰ 메뉴</button><button class="btn" onclick="openNewCustomer()">+ 신규업체</button><button class="btn" onclick="goTab('update')">데이터 업데이트</button><button class="btn" onclick="signOut()">로그아웃</button></div></div>
  <div class="stats"><div class="stat"><b id="sDormant">0</b><span>신규영업 대상(8개월+)</span></div><div class="stat"><b id="sNewDormant">0</b><span>최근 신규휴면</span></div><div class="stat"><b id="sRecall">0</b><span>재연락 예정</span></div><div class="stat"><b id="sMeeting">0</b><span>미팅 예정</span></div><div class="stat"><b id="sMine">0</b><span>내 고객</span></div><div class="stat"><b id="sCardMonth">0원</b><span>이번달 법인카드 · 출장제외</span></div></div>
  <div class="sales-workspace" id="salesWorkspace">
   <nav class="tabs sales-sidebar" id="salesSidebar" aria-label="SALES DESK 메뉴">

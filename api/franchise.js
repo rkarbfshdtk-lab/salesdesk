@@ -1,5 +1,5 @@
 'use strict';
-/* SALES DESK v7.5.2 — FTC franchise API adapter.
+/* SALES DESK v7.5.3 — FTC franchise BRAND-FIRST API adapter.
  * Franchise data is annual. Do not interpret the year as an establishment date.
  * Never expose API keys, full upstream URLs, or unfiltered upstream records in diagnostics.
  */
@@ -15,14 +15,14 @@ function field(o,aliases){
 }
 const aliases={
  brand:['brandName','brandNm','brand_name','brndNm','brndName','brdNm','jngBrndNm','frcsBrndNm','alsBrandNm','alsBrndNm','jngBizBrndNm','frcsBrandNm','브랜드명','가맹브랜드명','가명브랜드명'],
- hq:['headOfficeName','jnghqNm','jngHqNm','jnghdqrtrsNm','frcsHdqrtrsNm','frcsHqNm','frcshdqNm','alsJnghqNm','corpNm','corpName','bznmNm','가맹본부명','가맹본부상호명','가맹본부상호','법인명','상호명'],
- products:['mainProductName','mainPrdlstNm','mnPrdlstNm','mainPrdlst','mainPrdlstName','mainProductNm','mjrPrdlstNm','주요상품명','주요상품'],
+ hq:['headOfficeName','jnghqNm','jngHqNm','jnghdqrtrsNm','frcsHdqrtrsNm','frcsHqNm','frcshdqNm','alsJnghqNm','jnghdqrtrsConmNm','jnghdqrtrsConmName','corpNm','corpName','bznmNm','가맹본부명','가맹본부상호명','가맹본부상호','법인명','상호명'],
+ products:['majrGdsNm','mainProductName','mainPrdlstNm','mnPrdlstNm','mainPrdlst','mainPrdlstName','mainProductNm','mjrPrdlstNm','주요상품명','주요상품'],
  year:['jngBizCrtrYr','jngBizCrtraYr','frcsBizCrtrYr','baseYear','year','기준년도','가맹사업기준년도'],
- industry:['tpbizLclsfNm','tpbizMclsfNm','industryNm','industryName','midClsNm','lsClsNm','업종명','업종대분류명','업종중분류명'],
- industryLarge:['tpbizLclsfNm','lsClsNm','industryLargeNm','업종대분류명'],
- industryMid:['tpbizMclsfNm','midClsNm','industryMidNm','업종중분류명'],
- brandId:['brandMngNo','brandManageNo','brndMngNo','jngBrndMgtNo','frcsBrndMgtNo','jngBrndMngNo','브랜드관리번호'],
- hqId:['jnghqMngNo','jnghqMgtNo','frcsHdqrtrsMgtNo','headOfficeManageNo','가맹본부관리번호']
+ industry:['indutyLclasNm','indutyMlsfcNm','tpbizLclsfNm','tpbizMclsfNm','industryNm','industryName','midClsNm','lsClsNm','업종명','업종대분류명','업종중분류명'],
+ industryLarge:['indutyLclasNm','tpbizLclsfNm','lsClsNm','industryLargeNm','업종대분류명'],
+ industryMid:['indutyMlsfcNm','tpbizMclsfNm','midClsNm','industryMidNm','업종중분류명'],
+ brandId:['brandMnno','brandMngNo','brandManageNo','brndMngNo','jngBrndMgtNo','frcsBrndMgtNo','jngBrndMngNo','브랜드관리번호'],
+ hqId:['jnghdqrtrsMnno','jnghqMngNo','jnghqMgtNo','frcsHdqrtrsMgtNo','headOfficeManageNo','가맹본부관리번호']
 };
 function businessSignature(o){
  if(!o||typeof o!=='object'||Array.isArray(o))return false;
@@ -90,8 +90,9 @@ async function fetchUpstream(url,timeoutMs){
 function makeUrl(serviceName,operation,key,page,count,year,legacy=false){
  const url=new URL(`https://apis.data.go.kr/1130000/${serviceName}/${operation}`);
  // URLSearchParams handles decoded keys, avoiding accidental double percent encoding.
- for(const [k,v] of Object.entries({serviceKey:key,pageNo:page,numOfRows:count,resultType:'json',jngBizCrtrYr:year}))url.searchParams.set(k,String(v));
- if(legacy)url.searchParams.set('jngBizCrtraYr',String(year));
+ for(const [k,v] of Object.entries({serviceKey:key,pageNo:page,numOfRows:count,resultType:'json'}))url.searchParams.set(k,String(v));
+ // Two different FTC services use different year parameter spellings.
+ url.searchParams.set(legacy?'jngBizCrtraYr':'jngBizCrtrYr',String(year));
  return url;
 }
 function canonicalize(o,source,queryYear){
@@ -99,14 +100,14 @@ function canonicalize(o,source,queryYear){
  const large=field(o,aliases.industryLarge),mid=field(o,aliases.industryMid);
  return {
   _source:source,brandName:brand,headOfficeName:hq,corpNm:field(o,['corpNm','corpName','법인명'])||hq,
-  representative:field(o,['jnghqRprsvNm','jnghdqrtrsRprsvNm','frcsHdqrtrsRprsvNm','rprsvNm','representative','대표자명']),
-  businessNo:field(o,['bizrNo','bizrno','businessNo','사업자등록번호']),
+  representative:field(o,['jnghdqrtrsRprsvNm','jnghqRprsvNm','frcsHdqrtrsRprsvNm','rprsvNm','representative','대표자명']),
+  businessNo:field(o,['brno','bizrNo','bizrno','businessNo','사업자등록번호']),
   brandManageNo:field(o,aliases.brandId),headOfficeManageNo:field(o,aliases.hqId),
   mainProductName:major,
   industryNm:[large,mid].filter(Boolean).join(' / ')||field(o,aliases.industry),midIndustryNm:mid,
   baseYear:field(o,aliases.year)||String(queryYear),
-  franchiseStoreCount:numeric(field(o,['frcstrCnt','frcstorCo','frcsStorCo','frcsStoreCnt','franchiseStoreCount','가맹점수'])),
-  directStoreCount:numeric(field(o,['drctstorCnt','drctStorCo','directStoreCount','직영점수'])),
+  franchiseStoreCount:numeric(field(o,['frcsCnt','frcstrCnt','frcstorCo','frcsStorCo','frcsStoreCnt','franchiseStoreCount','가맹점수'])),
+  directStoreCount:numeric(field(o,['dmsCnt','drctstorCnt','drctStorCo','directStoreCount','직영점수'])),
   avgSales:numeric(field(o,['avgSlsAmt','frcsAvgSlsAmt','averageSales','평균매출액'])),
   annualSales:numeric(field(o,['anlsSlsAmt','yrSlsAmt','annualSales','연간매출액'])),
   address:field(o,['jnghqAddr','frcsHdqrtrsAdres','jnghdqrtrsAdres','address','addr','주소','소재지']),
@@ -136,9 +137,13 @@ module.exports=async function handler(req,res){
   else years=[currentYear-1,currentYear-2,currentYear-3];
   years=years.slice(0,3);
   if(!years.length)return res.status(400).json({error:'2017년 이후 조회 가능한 기준연도를 선택하세요.'});
+  // Business prospects require names. The statistics API 15165094 contains only
+  // pseudonymous als* identifiers and industry/store-count data, so it MUST NOT
+  // be mistaken for an identified company or linked to brandMnno by assumption.
+  // 15125467 explicitly publishes brandNm, jnghdqrtrsConmNm and majrGdsNm.
   const services=[
-   {id:'15165094',service:'FftcBrandFrcsBzmnIntgInfoEatoutTpbizStats2_Service',op:'getBrandFrcsBzmnIntgInfoEatoutTpbiz2'},
-   {id:'15125467',service:'FftcBrandRlsInfo2_Service',op:'getBrandinfo',legacy:true}
+   {id:'15125467',service:'FftcBrandRlsInfo2_Service',op:'getBrandinfo',legacy:true},
+   {id:'15165094',service:'FftcBrandFrcsBzmnIntgInfoEatoutTpbizStats2_Service',op:'getBrandFrcsBzmnIntgInfoEatoutTpbiz2',statsOnly:true}
   ];
   const diagnostics=[],warnings=[];let result=[],chosen=null,selectedYear=null,rawRecordCount=0,remoteTotal=null;
   // Each year first tries the AI-ready service and immediately falls back to the brand-list service.
@@ -150,14 +155,15 @@ module.exports=async function handler(req,res){
    try{
     const timeout=Math.min(5500,Math.max(1800,deadline-Date.now()-1200));
     const upstream=await fetchUpstream(makeUrl(s.service,s.op,key,page,count,year,s.legacy),timeout);
-    const canonical=upstream.rows.map(r=>canonicalize(r,s.id,year)).filter(r=>r.brandName||r.headOfficeName);
+    const canonical=s.statsOnly?[]:upstream.rows.map(r=>canonicalize(r,s.id,year)).filter(r=>r.brandName||r.headOfficeName);
     const diagnostic={source:s.id,year,httpStatus:upstream.status,remoteTotal:upstream.meta.total,
       rawBusinessRows:upstream.rows.length,validRows:canonical.length,
       sampleKeys:upstream.meta.sampleKeys.slice(0,14),resultCode:upstream.meta.resultCode,
       resultMsg:upstream.meta.resultMsg};
     diagnostics.push(diagnostic);
     if(canonical.length){result=canonical;chosen=s.id;selectedYear=year;rawRecordCount=upstream.rows.length;remoteTotal=upstream.meta.total;break outer}
-    warnings.push(`${s.id} ${year}년: 유효 브랜드 0건 (기관 전체 ${upstream.meta.total??'미표시'}건 / 응답 필드 ${upstream.meta.sampleKeys.join(', ')||'없음'})`);
+    if(s.statsOnly){warnings.push(`${s.id} ${year}년: 통계형 자료에는 실제 브랜드명/가맹본부명이 없어 영업 후보로 사용할 수 없습니다.`);}
+    else warnings.push(`${s.id} ${year}년: 브랜드 목록 0건 또는 업체명 필드 미인식 (기관 전체 ${upstream.meta.total??'미표시'}건 / 응답 필드 ${upstream.meta.sampleKeys.join(', ')||'없음'})`);
    }catch(e){const reason=e.name==='AbortError'?'기관 응답시간 초과':asText(e.message);diagnostics.push({source:s.id,year,error:reason.slice(0,200)});warnings.push(`${s.id} ${year}년: ${reason.slice(0,150)}`)}
   }}
   let rows=dedupe(result);
@@ -166,6 +172,8 @@ module.exports=async function handler(req,res){
    meta:{page,requestedRows:count,attemptedYears:years,rawBusinessRows:rawRecordCount,remoteTotal,
     validBusinessRows:rows.length,warnings:warnings.slice(0,8),diagnostics,hasMore:remoteTotal!=null?((page*count)<remoteTotal):rows.length>=count,
     outcome:rows.length?'ok':diagnostics.some(d=>d.error)?'upstream_error_or_empty':'empty_or_unknown_schema',
+    leadSource:rows.length?'official_brand_list':'none',
+    joinNotice:'15165094 통계자료의 als* 관리번호는 15125467 브랜드관리번호와 동일하다고 간주하지 않습니다.',
     note:'조회 기준연도는 인허가일이 아닙니다. 수집 필드명과 기관 응답 상태만 진단에 포함됩니다.'}});
  }catch(e){return res.status(500).json({error:asText(e.message)||'프랜차이즈 조회 오류'})}
 };

@@ -9,8 +9,8 @@ const read=(p)=>fs.readFileSync(path.join(root,p),'utf8');
 const html=read('index.html');
 const config=JSON.parse(read('vercel.json'));
 const pack=JSON.parse(read('package.json'));
-assert.equal(pack.version,'7.5.2');
-assert.match(html,/<title>.*v7\.5\.2 FRANCHISE REPAIR/);
+assert.equal(pack.version,'7.5.3');
+assert.match(html,/<title>.*v7\.5\.3 FRANCHISE REPAIR/);
 const jsBlocks=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(Boolean);
 assert(jsBlocks.length>0,'missing inline application script');
 for(const script of jsBlocks)new vm.Script(script,{filename:'index.html inline JS'});
@@ -40,12 +40,12 @@ const health=require(path.join(root,'api/health.js'));
 let status=200,payload=null;
 const res={setHeader(){return this},status(n){status=n;return this},json(o){payload=o;return this}};
 Promise.resolve(health({method:'GET'},res)).then(()=>{
- assert.equal(status,200);assert.equal(payload.version,'7.5.2-franchise-repair');assert.equal(payload.ok,true);
+ assert.equal(status,200);assert.equal(payload.version,'7.5.3-franchise-brand-first');assert.equal(payload.ok,true);
  const cron=require(path.join(root,'api/daily-leads-refresh.js'));
  let cstatus=200,cpayload=null;
  const cres={status(n){cstatus=n;return this},json(o){cpayload=o;return this}};
  return Promise.resolve(cron({headers:{},method:'GET'},cres)).then(()=>{
   assert([401,503].includes(cstatus),'Unprotected cron!');
-  console.log('PASS: HTML JS, 10 API syntax, sidebar 12 tabs, Supabase SQL, no broken Vercel functions pattern, cron locked, health version 7.5.2');
+  console.log('PASS: HTML JS, 10 API syntax, sidebar 12 tabs, Supabase SQL, no broken Vercel functions pattern, cron locked, health version 7.5.3');
  });
 }).catch(e=>{console.error(e.stack);process.exitCode=1});
