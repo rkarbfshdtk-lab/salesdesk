@@ -1,160 +1,173 @@
-function clean(v){return String(v??'').trim()}
-function normalizeKey(v=''){const s=clean(v);try{return s.includes('%')?decodeURIComponent(s):s}catch{return s}}
-function pick(o,keys){for(const k of keys){const v=o?.[k];if(v!==undefined&&v!==null&&clean(v)!=='')return clean(v)}return ''}
-function num(v){const n=Number(String(v??'').replace(/[^0-9.-]/g,''));return Number.isFinite(n)?n:0}
-function collectRows(data){
-  // Pick actual business rows, not a one-element metadata/error array.
-  const candidates=[];
-  const recordKeys=/brand|brnd|jnghq|frcshdq|frcsbrnd|corp|jngbrnd|mainprdlst|tpbiz|가맹본부|브랜드|주요상품|법인명/i;
-  function looksLikeBusiness(r){
-    if(!r||typeof r!=='object'||Array.isArray(r))return false;
-    return Object.keys(r).some(k=>recordKeys.test(k));
+'use strict';
+/* SALES DESK v7.5.2 — FTC franchise API adapter.
+ * Franchise data is annual. Do not interpret the year as an establishment date.
+ * Never expose API keys, full upstream URLs, or unfiltered upstream records in diagnostics.
+ */
+const asText=v=>String(v??'').trim();
+const plainKey=s=>asText(s).replace(/[^a-z0-9가-힣]/gi,'').toLowerCase();
+const decodeKey=s=>{const k=asText(s);try{return k.includes('%')?decodeURIComponent(k):k}catch{return k}};
+const numeric=v=>{const n=Number(asText(v).replace(/,/g,''));return Number.isFinite(n)?n:0};
+function field(o,aliases){
+ if(!o||typeof o!=='object')return '';
+ const byKey=new Map(Object.keys(o).map(k=>[plainKey(k),k]));
+ for(const name of aliases){const actual=byKey.get(plainKey(name));if(actual!==undefined){const v=o[actual];if(v!==undefined&&v!==null&&typeof v!=='object'&&asText(v))return asText(v)}}
+ return '';
+}
+const aliases={
+ brand:['brandName','brandNm','brand_name','brndNm','brndName','brdNm','jngBrndNm','frcsBrndNm','alsBrandNm','alsBrndNm','jngBizBrndNm','frcsBrandNm','브랜드명','가맹브랜드명','가명브랜드명'],
+ hq:['headOfficeName','jnghqNm','jngHqNm','jnghdqrtrsNm','frcsHdqrtrsNm','frcsHqNm','frcshdqNm','alsJnghqNm','corpNm','corpName','bznmNm','가맹본부명','가맹본부상호명','가맹본부상호','법인명','상호명'],
+ products:['mainProductName','mainPrdlstNm','mnPrdlstNm','mainPrdlst','mainPrdlstName','mainProductNm','mjrPrdlstNm','주요상품명','주요상품'],
+ year:['jngBizCrtrYr','jngBizCrtraYr','frcsBizCrtrYr','baseYear','year','기준년도','가맹사업기준년도'],
+ industry:['tpbizLclsfNm','tpbizMclsfNm','industryNm','industryName','midClsNm','lsClsNm','업종명','업종대분류명','업종중분류명'],
+ industryLarge:['tpbizLclsfNm','lsClsNm','industryLargeNm','업종대분류명'],
+ industryMid:['tpbizMclsfNm','midClsNm','industryMidNm','업종중분류명'],
+ brandId:['brandMngNo','brandManageNo','brndMngNo','jngBrndMgtNo','frcsBrndMgtNo','jngBrndMngNo','브랜드관리번호'],
+ hqId:['jnghqMngNo','jnghqMgtNo','frcsHdqrtrsMgtNo','headOfficeManageNo','가맹본부관리번호']
+};
+function businessSignature(o){
+ if(!o||typeof o!=='object'||Array.isArray(o))return false;
+ const brand=field(o,aliases.brand),hq=field(o,aliases.hq);
+ const keys=Object.keys(o).map(plainKey);
+ // Metadata includes resultCode, totalCount, items: do not count it as a brand.
+ const hasIndustry=!!field(o,aliases.industry);
+ return !!(brand || (hq&&(hasIndustry||field(o,aliases.brandId)||field(o,aliases.hqId)||field(o,aliases.products))));
+}
+function gatherRows(data){
+ const rows=[],samples=[],seen=new Set();
+ function walk(v,depth=0){
+  if(depth>14||v==null)return;
+  if(Array.isArray(v)){for(const item of v)walk(item,depth+1);return}
+  if(typeof v!=='object')return;
+  if(businessSignature(v)){
+   const sig=JSON.stringify(v);if(!seen.has(sig)){seen.add(sig);rows.push(v)}
+   return;
   }
-  function walk(v,d=0){
-    if(d>12||v==null)return;
-    if(Array.isArray(v)){
-      if(v.length&&v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)))candidates.push(v);
-      for(const x of v)walk(x,d+1);
-      return;
-    }
-    if(typeof v!=='object')return;
-    for(const [k,val] of Object.entries(v)){
-      if(val&&typeof val==='object'&&!Array.isArray(val)&&/^(item|row)$/i.test(k))candidates.push([val]);
-      walk(val,d+1);
-    }
+  const keys=Object.keys(v);
+  if(depth>0&&samples.length<4&&keys.length) samples.push(keys.slice(0,16));
+  for(const value of Object.values(v))if(value&&typeof value==='object')walk(value,depth+1);
+ }
+ walk(data);
+ return {rows,sampleKeys:samples[0]||[],shapeHints:samples.slice(1,3)};
+}
+function findMetadata(data){
+ let total=null,code='',message='';
+ function walk(v,depth=0){
+  if(depth>9||!v||typeof v!=='object'||Array.isArray(v))return;
+  for(const [key,value] of Object.entries(v)){
+   const k=plainKey(key);
+   if(total===null&&/(totalcount|totalcnt|recordcount)/.test(k)&&Number.isFinite(Number(value)))total=Number(value);
+   if(!code&&/(resultcode|returncode|errorcode)/.test(k)&&typeof value!=='object')code=asText(value);
+   if(!message&&/(resultmsg|returnmsg|errormsg|errormessage)/.test(k)&&typeof value!=='object')message=asText(value);
+   if(value&&typeof value==='object')walk(value,depth+1);
   }
-  walk(data);
-  candidates.sort((a,b)=>{
-    const count=a=>a.filter(looksLikeBusiness).length;
-    return count(b)-count(a)||b.length-a.length;
-  });
-  const rows=candidates.find(c=>c.some(looksLikeBusiness))||[];
-  const seen=new Set();
-  return rows.filter(x=>{
-    if(!looksLikeBusiness(x))return false;
-    const sig=JSON.stringify(x);if(seen.has(sig))return false;
-    seen.add(sig);return true;
-  });
+ }
+ walk(data);
+ return {total,resultCode:code,resultMsg:message.slice(0,180)};
 }
-
-function findMeta(data){
-  let total=null,resultCode='',resultMsg='';
-  function walk(v,d=0){if(d>8||v==null||typeof v!=='object')return;for(const [k,val] of Object.entries(v)){
-    const lk=k.toLowerCase();
-    if(total===null&&/(totalcount|totalcnt|total_count)/.test(lk)&&!Number.isNaN(Number(val)))total=Number(val);
-    if(!resultCode&&/(resultcode|returncode|code)/.test(lk)&&typeof val!=='object')resultCode=clean(val);
-    if(!resultMsg&&/(resultmsg|returnmsg|message|msg)/.test(lk)&&typeof val!=='object')resultMsg=clean(val);
-    if(val&&typeof val==='object')walk(val,d+1);
-  }}walk(data);return{total,resultCode,resultMsg};
+function decodeXmlValue(s){return asText(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&apos;/g,"'")}
+function xmlToMinimalObject(xml){
+ // The government XML may contain <item> records; never treat top-level metadata as a record.
+ const scan=s=>{const obj={};for(const m of s.matchAll(/<([\w-]+)(?:\s[^>]*)?>([^<>]*)<\/\1>/g))obj[m[1]]=decodeXmlValue(m[2]);return obj};
+ const pickTag=(name)=>{const m=xml.match(new RegExp(`<${name}>([^<>]*)<\\/${name}>`,'i'));return m?decodeXmlValue(m[1]):''};
+ const items=[...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map(m=>scan(m[1]));
+ return {response:{header:{resultCode:pickTag('resultCode'),resultMsg:pickTag('resultMsg')},body:{items:{item:items},totalCount:pickTag('totalCount')}}};
 }
-async function callJson(url,ms=9000){
-  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),ms);
-  try{
-    const r=await fetch(url,{signal:ctl.signal,headers:{'User-Agent':'PARK-SANGBEOM-SALES-DESK/1.0','Accept':'application/json'}});
-    const text=await r.text();let data=null;
-    try{data=JSON.parse(text)}catch{throw new Error(`비JSON 응답 HTTP ${r.status}: ${text.slice(0,180)}`)}
-    const meta=findMeta(data);
-    if(!r.ok)throw new Error(`HTTP ${r.status}${meta.resultMsg?` · ${meta.resultMsg}`:''}`);
-    const rows=collectRows(data);
-    const sample=data?.response?.body?.items?.item||data?.response?.body?.items||data?.items||data?.data||data?.response?.body||{};
-    const sampleObject=Array.isArray(sample)?sample[0]:sample;
-    const sampleKeys=(sampleObject&&typeof sampleObject==='object'?Object.keys(sampleObject):[]).slice(0,12);
-    if(meta.resultCode&&!['00','0','000','NORMAL_SERVICE','INFO-000'].includes(meta.resultCode)){
-      throw new Error(`기관 응답코드 ${meta.resultCode}: ${meta.resultMsg||'API 확인 필요'}`);
-    }
-    return{rows,raw:data,meta:{...meta,sampleKeys},status:r.status};
-  }finally{clearTimeout(timer)}
-}
-function makeUrl(base,path,key,page,rows,extra={}){
-  const u=new URL(`${base}/${path}`);u.searchParams.set('serviceKey',key);u.searchParams.set('pageNo',String(page));u.searchParams.set('numOfRows',String(rows));u.searchParams.set('resultType','json');
-  for(const [k,v] of Object.entries(extra)){if(v!==''&&v!==null&&v!==undefined)u.searchParams.set(k,String(v))}
-  return u;
-}
-function canonicalize(r,source){
-  const brand=pick(r,['BRAND_NM','brandNm','brandName','BRAND_NAME','brdNm','BRND_NM','jngBrndNm','frcsBrndNm','alsBrandNm','ALS_BRAND_NM','브랜드명','가명브랜드명']);
-  const hq=pick(r,['JNGHQ_NM','jnghqNm','frcsHdqrtrsNm','jnghdqrtrsNm','frcsHqNm','headOfficeName','alsJnghqNm','ALS_JNGHQ_NM','corpNm','가맹본부상호명','가맹본부명','법인명']);
-  const major=pick(r,['MAIN_PRDLST_NM','mainPrdlstNm','mnPrdlstNm','mainProductName','mainProductNm','주요상품명']);
-  const industryLarge=pick(r,['TPBIZ_LCLSF_NM','tpbizLclsfNm','lsClsNm','industryLargeNm','업종대분류명']);
-  const industryMid=pick(r,['TPBIZ_MCLSF_NM','tpbizMclsfNm','midClsNm','industryNm','업종중분류명','업종명']);
-  const year=pick(r,['JNG_BIZ_CRTR_YR','jngBizCrtrYr','baseYear','가맹사업기준년도','기준년도']);
-  return{
-    _source:source,_raw:r,
-    brandName:brand,headOfficeName:hq,corpNm:pick(r,['CORP_NM','corpNm','법인명'])||hq,
-    representative:pick(r,['JNGHQ_RPRSV_NM','jnghqRprsvNm','jnghdqrtrsRprsvNm','representative','rprsvNm','가맹본부대표자명','대표자명']),
-    businessNo:pick(r,['BIZRNO','bizrNo','bsnmNo','businessNo','사업자등록번호']),
-    brandManageNo:pick(r,['BRAND_MNG_NO','brandMngNo','brandManageNo','frcsBrndMgtNo','jngBrndMgtNo','브랜드관리번호']),
-    headOfficeManageNo:pick(r,['JNGHQ_MNG_NO','jnghqMngNo','headOfficeManageNo','frcsHdqrtrsMgtNo','jnghdqrtrsMgtNo','가맹본부관리번호']),
-    mainProductName:major,industryNm:[industryLarge,industryMid].filter(Boolean).join(' / '),midIndustryNm:industryMid,
-    baseYear:year,
-    franchiseStoreCount:num(pick(r,['FRCSTR_CNT','frcstrCnt','FRCSTOR_CO','frcsStorCo','frcsStoreCnt','franchiseStoreCount','가맹점수'])),
-    directStoreCount:num(pick(r,['DRCTSTOR_CNT','drctstorCnt','DRCT_STOR_CO','drctStorCo','directStoreCnt','directStoreCount','직영점수'])),
-    avgSales:num(pick(r,['AVG_SLS_AMT','avgSlsAmt','FRCSTR_AVG_SLS_AMT','frcsAvgSlsAmt','평균매출액'])),
-    annualSales:num(pick(r,['ANLS_SLS_AMT','anlsSlsAmt','YR_SLS_AMT','yrSlsAmt','annualSales','연간매출액'])),
-    address:pick(r,['ADDR','addr','ADDRESS','address','JNGHQ_ADDR','jnghqAddr','frcsHdqrtrsAdres','jnghdqrtrsAdres','소재지','주소']),
-    phone:pick(r,['TELNO','telno','TEL','tel','PHONE','phone','전화번호']),fax:pick(r,['FAX_NO','faxNo','FAX','fax','팩스번호'])
+async function fetchUpstream(url,timeoutMs){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{
+  const response=await fetch(url,{signal:controller.signal,headers:{Accept:'application/json, application/xml;q=0.5'}});
+  const raw=await response.text();let data;
+  try{data=JSON.parse(raw)}catch{
+   if(/^\s*<\?xml|^\s*<response|^\s*<OpenAPI_ServiceResponse|^\s*<item/i.test(raw))data=xmlToMinimalObject(raw);
+   else throw new Error(`HTTP ${response.status} · JSON/XML이 아닌 응답 (${raw.slice(0,90).replace(/\s+/g,' ')})`);
   }
+  const meta=findMetadata(data),extracted=gatherRows(data);
+  if(!response.ok)throw new Error(`HTTP ${response.status}${meta.resultMsg?' · '+meta.resultMsg:''}`);
+  if(meta.resultCode&&!['00','0','000','NORMAL_SERVICE','INFO-000'].includes(meta.resultCode))throw new Error(`기관 코드 ${meta.resultCode} · ${meta.resultMsg||'서비스 요청 확인 필요'}`);
+  return {rows:extracted.rows,meta:{...meta,sampleKeys:extracted.sampleKeys,shapeHints:extracted.shapeHints},status:response.status};
+ }finally{clearTimeout(timer)}
 }
-function norm(v){return clean(v).toLowerCase().replace(/주식회사|\(주\)|㈜|유한회사/g,'').replace(/[^0-9a-z가-힣]/g,'')}
-function dedupe(rows){const out=[],seen=new Set();for(const r of rows){const k=r.brandManageNo||`${norm(r.brandName)}|${norm(r.headOfficeName)}`;if(!k||seen.has(k))continue;seen.add(k);out.push(r)}return out}
+function makeUrl(serviceName,operation,key,page,count,year,legacy=false){
+ const url=new URL(`https://apis.data.go.kr/1130000/${serviceName}/${operation}`);
+ // URLSearchParams handles decoded keys, avoiding accidental double percent encoding.
+ for(const [k,v] of Object.entries({serviceKey:key,pageNo:page,numOfRows:count,resultType:'json',jngBizCrtrYr:year}))url.searchParams.set(k,String(v));
+ if(legacy)url.searchParams.set('jngBizCrtraYr',String(year));
+ return url;
+}
+function canonicalize(o,source,queryYear){
+ const brand=field(o,aliases.brand),hq=field(o,aliases.hq),major=field(o,aliases.products);
+ const large=field(o,aliases.industryLarge),mid=field(o,aliases.industryMid);
+ return {
+  _source:source,brandName:brand,headOfficeName:hq,corpNm:field(o,['corpNm','corpName','법인명'])||hq,
+  representative:field(o,['jnghqRprsvNm','jnghdqrtrsRprsvNm','frcsHdqrtrsRprsvNm','rprsvNm','representative','대표자명']),
+  businessNo:field(o,['bizrNo','bizrno','businessNo','사업자등록번호']),
+  brandManageNo:field(o,aliases.brandId),headOfficeManageNo:field(o,aliases.hqId),
+  mainProductName:major,
+  industryNm:[large,mid].filter(Boolean).join(' / ')||field(o,aliases.industry),midIndustryNm:mid,
+  baseYear:field(o,aliases.year)||String(queryYear),
+  franchiseStoreCount:numeric(field(o,['frcstrCnt','frcstorCo','frcsStorCo','frcsStoreCnt','franchiseStoreCount','가맹점수'])),
+  directStoreCount:numeric(field(o,['drctstorCnt','drctStorCo','directStoreCount','직영점수'])),
+  avgSales:numeric(field(o,['avgSlsAmt','frcsAvgSlsAmt','averageSales','평균매출액'])),
+  annualSales:numeric(field(o,['anlsSlsAmt','yrSlsAmt','annualSales','연간매출액'])),
+  address:field(o,['jnghqAddr','frcsHdqrtrsAdres','jnghdqrtrsAdres','address','addr','주소','소재지']),
+  phone:field(o,['telno','tel','phone','전화번호']),fax:field(o,['faxNo','fax','팩스번호'])
+ };
+}
+const norm=s=>asText(s).toLowerCase().replace(/\(주\)|㈜|주식회사|유한회사/g,'').replace(/[^0-9a-z가-힣]/g,'');
+function dedupe(rows){
+ const byKey=new Map();for(const r of rows){
+  const k=r.brandManageNo?`id:${r.brandManageNo}`:`name:${norm(r.brandName)}|${norm(r.headOfficeName)}`;
+  if(!r.brandName&&!r.headOfficeName)continue;
+  if(!byKey.has(k))byKey.set(k,r);
+ }return [...byKey.values()]
+}
 module.exports=async function handler(req,res){
-  try{
-    const rawKey=process.env.DATA_GO_KR_SERVICE_KEY;if(!rawKey)return res.status(500).json({error:'DATA_GO_KR_SERVICE_KEY가 설정되지 않았습니다.'});
-    const key=normalizeKey(rawKey),page=Math.max(1,Number(req.query.page||req.query.pageNo||1)),rows=Math.min(100,Math.max(1,Number(req.query.rows||req.query.numOfRows||30))),keyword=clean(req.query.keyword);
-    const warnings=[];let primary=[],legacy=[],primaryMeta=null,legacyMeta=null;
-
-    const currentYear=new Date().getFullYear();
-    const yearOnly=v=>{const match=String(v||'').match(/^\d{4}/);return match?Number(match[0]):null};
-    const from=yearOnly(req.query.from||req.query.startYear);
-    const to=yearOnly(req.query.to||req.query.endYear);
-    let years=[];
-    if(from&&to){const lo=Math.max(2017,Math.min(from,to)),hi=Math.min(currentYear,Math.max(from,to));for(let y=hi;y>=lo;y--)years.push(y)}
-    else years=[currentYear-1,currentYear-2,currentYear-3];
-    years=years.filter((v,i,a)=>v>=2017&&a.indexOf(v)===i).slice(0,4);
-    if(!years.length)return res.status(400).json({error:'조회 가능한 기준연도가 없습니다. 2017년 이후를 선택해 주세요.'});
-
-    // 1순위: AI친화 외식업 통합정보 (15165094)
-    // 공식 명세상 jngBizCrtrYr(가맹사업기준년도)가 필수다.
-    for(const year of years){
-      try{
-        const u=makeUrl(
-          'https://apis.data.go.kr/1130000/FftcBrandFrcsBzmnIntgInfoEatoutTpbizStats2_Service',
-          'getBrandFrcsBzmnIntgInfoEatoutTpbiz2',
-          key,page,rows,{jngBizCrtrYr:year}
-        );
-        const out=await callJson(u,9000);
-        primaryMeta={...out.meta,year};
-        const got=out.rows.map(r=>canonicalize(r,'15165094')).filter(r=>r.brandName||r.headOfficeName);
-        if(got.length){primary=got;break}
-        warnings.push(`15165094 ${year}년 업체 0건${out.meta.resultMsg?` · ${out.meta.resultMsg}`:''}${out.meta.sampleKeys?.length?` · 응답 필드: ${out.meta.sampleKeys.join(', ')}`:''}`);
-      }catch(e){
-        warnings.push(`15165094 ${year}년 ${e?.name==='AbortError'?'응답시간 초과':e.message}`);
-      }
-    }
-
-    // 2순위: 기존 브랜드 목록 (15125467)
-    // FTC 계열 서비스마다 기준년도 파라미터 표기가 달라 두 표기를 함께 전송한다.
-    if(!primary.length){
-      for(const year of years){
-        try{
-          const u=makeUrl(
-            'https://apis.data.go.kr/1130000/FftcBrandRlsInfo2_Service',
-            'getBrandinfo',
-            key,page,rows,{jngBizCrtrYr:year,jngBizCrtraYr:year}
-          );
-          const out=await callJson(u,7000);
-          legacyMeta={...out.meta,year};
-          const got=out.rows.map(r=>canonicalize(r,'15125467')).filter(r=>r.brandName||r.headOfficeName);
-          if(got.length){legacy=got;break}
-          warnings.push(`15125467 ${year}년 업체 0건${out.meta.resultMsg?` · ${out.meta.resultMsg}`:''}${out.meta.sampleKeys?.length?` · 응답 필드: ${out.meta.sampleKeys.join(', ')}`:''}`);
-        }catch(e){
-          warnings.push(`15125467 ${year}년 ${e?.name==='AbortError'?'시간초과':e.message}`);
-        }
-      }
-    }
-
-    let finalRows=dedupe(primary.length?primary:legacy);
-    if(keyword){const q=norm(keyword);finalRows=finalRows.filter(r=>norm([r.brandName,r.headOfficeName,r.corpNm,r.mainProductName,r.industryNm].join(' ')).includes(q))}
-    res.setHeader('Cache-Control','s-maxage=300, stale-while-revalidate=900');
-    return res.status(200).json({source:'FTC Franchise',service:primary.length?'15165094':'15125467',year:(primaryMeta&&primaryMeta.year)||(legacyMeta&&legacyMeta.year)||null,rows:finalRows,meta:{page,requestedRows:rows,primaryRows:primary.length,legacyRows:legacy.length,primaryMeta,legacyMeta,warnings:warnings.slice(0,12),attemptedYears:years,validBusinessRows:finalRows.length}});
-  }catch(e){return res.status(500).json({error:e?.message||'프랜차이즈 조회 오류'})}
-}
+ res.setHeader('Cache-Control','no-store');
+ try{
+  const rawKey=process.env.DATA_GO_KR_SERVICE_KEY;
+  if(!rawKey)return res.status(500).json({error:'DATA_GO_KR_SERVICE_KEY 환경변수가 없습니다.'});
+  const key=decodeKey(rawKey),page=Math.max(1,Math.min(10000,Number(req.query?.page||req.query?.pageNo||1)||1));
+  const count=Math.max(1,Math.min(100,Number(req.query?.rows||req.query?.numOfRows||30)||30));
+  const keyword=asText(req.query?.keyword);const currentYear=new Date().getFullYear();
+  const yearOf=s=>{const m=asText(s).match(/^\d{4}/);return m?Number(m[0]):null};
+  const start=yearOf(req.query?.from||req.query?.startYear),end=yearOf(req.query?.to||req.query?.endYear);
+  let years=[];
+  if(start&&end){for(let y=Math.min(currentYear,Math.max(start,end));y>=Math.max(2017,Math.min(start,end));y--)years.push(y)}
+  else years=[currentYear-1,currentYear-2,currentYear-3];
+  years=years.slice(0,3);
+  if(!years.length)return res.status(400).json({error:'2017년 이후 조회 가능한 기준연도를 선택하세요.'});
+  const services=[
+   {id:'15165094',service:'FftcBrandFrcsBzmnIntgInfoEatoutTpbizStats2_Service',op:'getBrandFrcsBzmnIntgInfoEatoutTpbiz2'},
+   {id:'15125467',service:'FftcBrandRlsInfo2_Service',op:'getBrandinfo',legacy:true}
+  ];
+  const diagnostics=[],warnings=[];let result=[],chosen=null,selectedYear=null,rawRecordCount=0,remoteTotal=null;
+  // Each year first tries the AI-ready service and immediately falls back to the brand-list service.
+  // This avoids exhausting the browser timeout on three broken years of one service.
+  // Keep the total response time below the 25 second browser timeout in normal conditions.
+  const deadline=Date.now()+21000;
+  outer:for(const year of years){for(const s of services){
+   if(Date.now()>deadline-2500){warnings.push('Vercel 응답시간 보호를 위해 남은 연도 조회를 생략했습니다.');break outer}
+   try{
+    const timeout=Math.min(5500,Math.max(1800,deadline-Date.now()-1200));
+    const upstream=await fetchUpstream(makeUrl(s.service,s.op,key,page,count,year,s.legacy),timeout);
+    const canonical=upstream.rows.map(r=>canonicalize(r,s.id,year)).filter(r=>r.brandName||r.headOfficeName);
+    const diagnostic={source:s.id,year,httpStatus:upstream.status,remoteTotal:upstream.meta.total,
+      rawBusinessRows:upstream.rows.length,validRows:canonical.length,
+      sampleKeys:upstream.meta.sampleKeys.slice(0,14),resultCode:upstream.meta.resultCode,
+      resultMsg:upstream.meta.resultMsg};
+    diagnostics.push(diagnostic);
+    if(canonical.length){result=canonical;chosen=s.id;selectedYear=year;rawRecordCount=upstream.rows.length;remoteTotal=upstream.meta.total;break outer}
+    warnings.push(`${s.id} ${year}년: 유효 브랜드 0건 (기관 전체 ${upstream.meta.total??'미표시'}건 / 응답 필드 ${upstream.meta.sampleKeys.join(', ')||'없음'})`);
+   }catch(e){const reason=e.name==='AbortError'?'기관 응답시간 초과':asText(e.message);diagnostics.push({source:s.id,year,error:reason.slice(0,200)});warnings.push(`${s.id} ${year}년: ${reason.slice(0,150)}`)}
+  }}
+  let rows=dedupe(result);
+  if(keyword){const q=norm(keyword);rows=rows.filter(r=>norm([r.brandName,r.headOfficeName,r.corpNm,r.mainProductName,r.industryNm].join(' ')).includes(q))}
+  return res.status(200).json({source:'FTC Franchise',service:chosen,year:selectedYear,rows,
+   meta:{page,requestedRows:count,attemptedYears:years,rawBusinessRows:rawRecordCount,remoteTotal,
+    validBusinessRows:rows.length,warnings:warnings.slice(0,8),diagnostics,hasMore:remoteTotal!=null?((page*count)<remoteTotal):rows.length>=count,
+    outcome:rows.length?'ok':diagnostics.some(d=>d.error)?'upstream_error_or_empty':'empty_or_unknown_schema',
+    note:'조회 기준연도는 인허가일이 아닙니다. 수집 필드명과 기관 응답 상태만 진단에 포함됩니다.'}});
+ }catch(e){return res.status(500).json({error:asText(e.message)||'프랜차이즈 조회 오류'})}
+};
+// Export pure helpers for local unit tests. Vercel uses the handler above.
+module.exports._test={field,gatherRows,canonicalize,findMetadata,xmlToMinimalObject};

@@ -1,3 +1,7 @@
+## v7.5.2 프랜차이즈 조회 복구
+
+상세 설치 방법: `FRANCHISE_REPAIR_v7.5.2_KO.md` 참조.
+
 # SALES DESK v7.5 UX AUDIT
 
 최신 설치 방법: [DEPLOY_v7.5_KO.md](DEPLOY_v7.5_KO.md)
