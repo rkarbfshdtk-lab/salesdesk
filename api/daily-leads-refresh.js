@@ -42,7 +42,7 @@ function sourceId(source,r){const direct=source==='foodsafety'?pick(r,['LCNS_NO'
 function normalize(source,r){let x;if(source==='foodsafety'){
   x={company:pick(r,['BSSH_NM','업소명']),region:'',address:pick(r,['ADDR','SITE_ADDR','LOCP_ADDR']),industry:pick(r,['INDUTY_CD_NM','INDUTY_NM']),phone:pick(r,['TELNO','PHONE']),products:Array.isArray(r.productNames)?r.productNames.join(' / '):'',evidence:'식품안전나라 인허가 변경자료. 원료 매입 여부 및 영업상태 별도 확인 필요'};
  }else{
-  x={company:pick(r,['company','COMPANY','companyNm','COMPANY_NM','company_name','업체명']),region:'',address:pick(r,['worksaddr','WORKSADDR','address','ADDRESS','addr','ADDR']),industry:[pick(r,['companykindNm','COMPANYKINDNM','bizTypeNm','BIZTYPE_NM']),pick(r,['businessitemNm','BUSINESSITEMNM','typeNm','TYPE_NM'])].filter(Boolean).join(' / '),phone:pick(r,['tel','TEL','telNo','TEL_NO','phone','PHONE']),products:pick(r,['businessitemNm','BUSINESSITEMNM','typeNm','TYPE_NM','itemNm','ITEM_NM']),evidence:'공공 HACCP 인증업체 조회. 최근 인증·신규 설립 여부 별도 확인 필요'};
+  x={company:pick(r,['company','COMPANY','companyNm','COMPANY_NM','company_name','업체명']),region:'',address:pick(r,['worksaddr','WORKSADDR','address','ADDRESS','addr','ADDR']),industry:[pick(r,['companykindNm','COMPANYKINDNM','bizTypeNm','BIZTYPE_NM']),pick(r,['businessitemNm','BUSINESSITEMNM','typeNm','TYPE_NM','species','SPECIES'])].filter(Boolean).join(' / '),phone:pick(r,['tel','TEL','telNo','TEL_NO','phone','PHONE']),products:pick(r,['businessitemNm','BUSINESSITEMNM','typeNm','TYPE_NM','itemNm','ITEM_NM','species','SPECIES']),evidence:'공공 HACCP 인증업체 조회. 최근 인증·신규 설립 여부 별도 확인 필요'};
  }
  x.source=source;x.source_key=sourceId(source,r);
  // PRMS_DT is a permit/registration date; CHNG_DT is a change date, not a new permit.
@@ -84,7 +84,12 @@ async function main(req,res){
  const sources=['foodsafety','haccp'];
  for(let i=0;i<collected.length;i++){const x=collected[i],source=sources[i];if(x.status==='rejected'){warnings.push(source+': '+clean(x.reason?.message));continue}
    sourceNames.push(source);const batch=Array.isArray(x.value?.rows)?x.value.rows:[];if(x.value?.meta?.warnings?.length)warnings.push(...x.value.meta.warnings.map(w=>source+': '+w));rows.push(...batch.map(r=>normalize(source,r)).filter(x=>x.company&&x.source_key&&relevant(x)));}
- if(!sourceNames.length)return httpFail(res,504,'모든 원기관 API 호출 실패: '+warnings.join('; ').slice(0,300));
+ if(!sourceNames.length){
+   // Keep an audit record of total upstream failure when Supabase remains reachable.
+   try{await supa('sw_lead_runs',{method:'POST',body:{owner_id:owner,sources:[],received_count:0,saved_count:0,skipped_count:0,warnings}})}
+   catch(e){console.error('Failed to record upstream failure:',e?.message||e)}
+   return httpFail(res,504,'모든 원기관 API 호출 실패: '+warnings.join('; ').slice(0,300));
+ }
  const received=rows.length;
  const seen=new Set();rows=rows.filter(r=>{const k=r.source+'|'+r.source_key;if(seen.has(k))return false;seen.add(k);return true});
  let skipped=0,saved=0;
