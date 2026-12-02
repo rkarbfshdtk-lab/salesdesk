@@ -1,19 +1,16 @@
-# SALES DESK v7.6 — 2026-12-01 배포 준비
+# SALES DESK v7.8 · COMPACT DISCOVERY
 
-현재 v7.5.3에서 작동 확인된 프랜차이즈 브랜드 API를 유지하면서 HACCP 조회 지연과 데이터 필드 매핑을 개선한 버전입니다.
+v7.7을 기반으로 **카카오 지역발굴 관심업체 임시 담기 + 확인 후 콜바구니 등록**, 전체 버튼·폰트·색상·간격의 시각적 통일을 반영한 업데이트입니다. 기존 CRM, 매출 월 누적 업로드, 액션 히스토리, 프랜차이즈/HACCP/API 소스는 유지합니다.
 
-**설치 순서:** `DEPLOY_2026-12-01_KO.md` 참고.
-**전체 변경 내용과 보류사항:** `SALES_DESK_V7.6_RELEASE_SUMMARY_KO.md` 참고.
+**이미 v7.7을 운영 중이면 Supabase SQL을 다시 실행할 필요가 없습니다.** `SALES_DESK_v7.8_UPDATE_FROM_V77_PATCH.zip` 사용을 권장합니다.
 
-- 기존 Supabase 프로젝트/테이블, 고객 데이터, 연락처, 12개 사이드바 메뉴 유지
-- HACCP 공식 API 2개 병렬 호출 및 JSON/XML 일부 대응, 오류·타임아웃 분리
-- HACCP 인증일 기본 7일 제한 해제, 제조품목 `species` 및 업종 `businessnm` 인식
-- 프랜차이즈 메뉴별 빠른 필터(현재 수신 페이지 기준)
-- 자동 수집 전체 실패 이력 기록 시도, Cron 기본 비활성
-- 원기관 실제 수신 성공은 배포 후 테스트가 필요함
+자세한 내용: [`DEPLOY_v7.8_KO.md`](DEPLOY_v7.8_KO.md), [`SALES_DESK_V7.8_RELEASE_SUMMARY_KO.md`](SALES_DESK_V7.8_RELEASE_SUMMARY_KO.md).
 
+로컬 회귀 검사:
 ```bash
 npm run check
+python scripts/browser-smoke.py
+python scripts/browser-v78-kakao.py
 ```
 
-비밀키(SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET, 공공 API 키)는 GitHub 코드나 클라이언트 HTML에 적지 마세요.
+모의 Supabase로 검사하며 실제 운영 저장·실제 Kakao API 조회 성공을 증명하지는 않습니다. 자동 Cron은 기존처럼 비활성화 상태입니다.

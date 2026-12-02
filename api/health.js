@@ -2,7 +2,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   return res.status(200).json({
     ok: true,
-    version: '7.6-haccp-leads-stable',
+    version: '7.8-kakao-compact-ui',
     runtime: 'vercel-node',
     timestamp: new Date().toISOString(),
     env: {
